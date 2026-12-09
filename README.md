@@ -26,6 +26,12 @@ instructions](https://ghostty.org/docs/install/binary) for alternatives.
 JetBrainsMono Nerd Font is installed through the package manager when available
 or downloaded to the user's font directory.
 
+On Linux, fallback downloads of Neovim v0.11.5 and lazygit v0.55.0 are pinned
+and checked against SHA-256 digests. The Nerd Font fallback is pinned to v3.4.0
+and checked as a ZIP archive. Distribution packages, Homebrew, Oh My Zsh, fnm,
+chezmoi externals and tmux plugins can still change upstream; this is not a
+fully locked installation. Update the pinned versions and digests together.
+
 Check installer warnings after applying. Required packages stop the bootstrap
 if installation fails; optional tools may need manual installation. To retry a
 completed run-once script, use `chezmoi state delete-bucket --bucket=scriptState`

@@ -1,34 +1,45 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
-if [[ $# -eq 1 ]]; then
+if (( $# > 1 )); then
+    printf 'Usage: tmux-sessionizer [directory]\n' >&2
+    exit 2
+fi
+
+if (( $# == 1 )); then
     selected=$1
 else
-    selected=$(find ~/Documents ~/Development/ -mindepth 2 -maxdepth 4 -type d | fzf)
+    roots=()
+    for dir in "$HOME/Documents" "$HOME/Development"; do
+        [[ -d $dir ]] && roots+=("$dir")
+    done
+    if (( ${#roots[@]} == 0 )); then
+        printf 'tmux-sessionizer: no project directories found in ~/Documents or ~/Development\n' >&2
+        exit 1
+    fi
+    command -v fzf >/dev/null || { printf 'tmux-sessionizer: fzf is required\n' >&2; exit 1; }
+    selected=$(find "${roots[@]}" -mindepth 2 -maxdepth 4 -type d | fzf) || exit 0
 fi
 
-if [[ -z $selected ]]; then
-    exit 0
+[[ -n $selected ]] || exit 0
+if [[ ! -d $selected ]]; then
+    printf 'tmux-sessionizer: directory not found: %s\n' "$selected" >&2
+    exit 1
 fi
 
-selected_name=$(basename "$selected" | tr . _)
-tmux_running=$(pgrep tmux)
+# Resolve relative paths and symlinks so the same project always gets the same
+# session. Include a checksum of the full path to distinguish identical names.
+selected=$(cd -- "$selected" && pwd -P)
+name=$(basename "$selected" | tr -c '[:alnum:]_-' '_' | sed 's/_$//')
+read -r checksum length _ < <(printf '%s' "$selected" | cksum)
+selected_name="${name:-project}-${checksum}-${length}"
 
-if [[ -z $TMUX ]] && [[ -z $tmux_running ]]; then
-    tmux new-session -s $selected_name -c $selected 'nvim .'
-    exit 0
+if ! tmux has-session -t "=$selected_name" 2>/dev/null; then
+    tmux new-session -d -s "$selected_name" -c "$selected" 'nvim .'
 fi
 
-if ! tmux has-session -t=$selected_name 2> /dev/null; then
-    tmux new-session -ds $selected_name -c $selected 'nvim .'
-fi
-
-if [[ -z $TMUX ]]; then
-    tmux attach -t $selected_name
+if [[ -z ${TMUX-} ]]; then
+    tmux attach-session -t "=$selected_name"
 else
-    tmux switch-client -t $selected_name
+    tmux switch-client -t "=$selected_name"
 fi
-
-#bash
-# PATH="$PATH":"$HOME/.local/scripts/"
-# bind '"\C-f":"tmux-sessionizer\n"'
-# zsh
