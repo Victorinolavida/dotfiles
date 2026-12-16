@@ -104,6 +104,9 @@ if command -v fzf &>/dev/null; then
   fi
 fi
 
+# Atuin provides the Ctrl+R history search when installed.
+command -v atuin &>/dev/null && eval "$(atuin init zsh)"
+
 # Angular CLI autocompletion
 if command -v ng &>/dev/null; then
   source <(ng completion script)
