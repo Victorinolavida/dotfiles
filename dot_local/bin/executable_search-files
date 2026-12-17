@@ -39,4 +39,4 @@ file=$(
 ) || exit 0
 
 [ -n "$file" ] || exit 0
-exec "${EDITOR:-nvim}" -- "$file"
+exec "$HOME/.local/bin/search-helper" file "$file"
