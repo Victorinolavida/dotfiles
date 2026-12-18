@@ -1,0 +1,6 @@
+{
+  "roots": ["~/Development", "~/Documents"],
+  "max_depth": 3,
+  "exclude": [],
+  "include_hidden": false
+}

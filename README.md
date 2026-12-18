@@ -39,10 +39,47 @@ Try the tools by running `tmux`, `yazi`, `lazygit`, `lazydocker`, `btop`, or
 installed by this bootstrap. Atuin initializes in zsh when available and provides
 history search with `Ctrl+R`.
 
-The tmux prefix is `Ctrl+X`: press it, release it, then press `|` or `-` to split
-a pane, `h`, `j`, `k`, or `l` to move between panes, or `f` for the project
-session picker. `Alt+T` opens a terminal popup. In zsh, `Ctrl+O` opens the tmux
-sessionizer and `Ctrl+G` searches file contents.
+For the GitHub dashboard, authenticate once with `gh auth login`. The bootstrap
+installs gh-dash as a GitHub CLI extension when already authenticated. Otherwise,
+install it with `gh extension install dlvhdr/gh-dash`, then run `gh dash` to
+browse pull requests and issues.
+
+Run `focusd` for the Pomodoro timer. Press `Space` to start or pause and `q` to
+close the interface; its daemon keeps the timer running. Reopen `focusd` to
+check it, or run `focusd --stop-daemon` to stop the daemon.
+
+## Shortcuts
+
+The tmux prefix is `Ctrl+X`: press and release it before the next key.
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+O` in zsh | Open the project sessionizer |
+| `Ctrl+X`, then `f` in tmux | Open the project sessionizer, including from Neovim |
+| `Ctrl+X`, then `o` in tmux | Open the SessionX session picker |
+| `Ctrl+X`, then `p` in tmux | Go to the previous window in the current session |
+| `Ctrl+X`, then `\|` or `-` | Split a pane |
+| `Ctrl+X`, then `h`, `j`, `k`, or `l` | Move between panes |
+| `Alt+T` in tmux | Open a terminal popup |
+| `Ctrl+G` in zsh | Search file contents |
+
+The sessionizer opens a shell in the selected project directory in a separate
+tmux session; selecting it again returns to the existing session. Inside tmux,
+the picker opens in a popup. Type to filter folders, then press `Enter` to open
+the selected folder's shell session. `Ctrl+E` opens Neovim and `Ctrl+Y` opens
+Yazi in a new window in that session. You can also run
+`tmux-sessionizer /path/to/project` directly.
+
+The picker searches `~/Development` and `~/Documents` up to three levels deep.
+Edit `~/.config/tmux-sessionizer/config.json` with `chezmoi edit` to choose
+search roots, set `max_depth` (the root is level 0; `0` means unlimited), add
+directory names to `exclude`, or include hidden folders.
+Built-in exclusions such as `.git`, `node_modules`, and `__pycache__` always
+apply in addition to your exclusions. Recent selections are stored under
+`${XDG_STATE_HOME:-~/.local/state}/tmux-sessionizer`.
+Go, tmux, and fzf are required; chezmoi builds the sessionizer on apply.
+See [the sessionizer project README](project/tmux-sessionizer/README.md) for
+implementation notes.
 
 ## Dependencies installed by the bootstrap
 
@@ -50,13 +87,19 @@ sessionizer and `Ctrl+G` searches file contents.
 | --- | --- |
 | Shell and terminal | zsh, Oh My Zsh, Powerlevel10k, tmux, JetBrainsMono Nerd Font |
 | Navigation and search | Yazi, fzf, fd, ripgrep, zoxide, eza |
-| Development | Git, Neovim, lazygit, lazydocker, direnv, Go, fnm, Python and libtmux |
-| Utilities | bat, btop, Atuin, gdu, curl |
+| Development | Git, GitHub CLI, gh-dash, Neovim, lazygit, lazydocker, direnv, Go, fnm, Python and libtmux |
+| Utilities | bat, btop, Atuin, gdu, focusd, curl |
 
-Homebrew installs the listed command-line packages on macOS. On Linux, package
+Homebrew installs the command-line packages on macOS; gh-dash is installed as a
+GitHub CLI extension. On Linux, package
 names and availability vary by distribution: the installer treats some tools,
-including Yazi, lazydocker, Atuin, and gdu, as optional and warns if they are
+including Yazi, lazydocker, Atuin, gdu, and GitHub CLI, as optional and warns if they are
 unavailable. Install missing optional tools manually for your distribution.
+Focusd is attempted from its Homebrew tap on macOS, or through Cargo on Linux
+when Cargo is installed. If it is unavailable, see the [focusd installation
+instructions](https://github.com/BibekBhusal0/focusd#installation); tap trust may
+need to be granted interactively. On Linux, install Rust/Cargo first if needed,
+then run `cargo install focusd --locked`.
 Neovim and lazygit have Linux release-download fallbacks on supported
 architectures; fnm has an installer fallback. Debian/Ubuntu also has an eza
 repository fallback. The scripts install additional build, clipboard, and font

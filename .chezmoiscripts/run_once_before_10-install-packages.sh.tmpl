@@ -23,8 +23,14 @@ log "Instalando paquetes con brew"
 brew install \
   git curl zsh tmux python \
   eza bat fzf fd ripgrep zoxide direnv \
-  lazygit lazydocker atuin gdu neovim btop yazi \
+  lazygit lazydocker gh atuin gdu neovim btop yazi \
   go fnm
+
+# Focusd is provided by its own tap, not Homebrew's core repository.
+if ! has focusd; then
+  brew install bibekbhusal0/packages/focusd \
+    || warn "no se pudo instalar focusd; consulta https://github.com/BibekBhusal0/focusd#installation"
+fi
 
 # `brew install --cask` sale con error si el cask ya está instalado, y con
 # set -e eso abortaría el resto del script
@@ -81,19 +87,19 @@ case "$FAMILY" in
   debian)
     log "Actualizando índices de apt"
     sudo apt-get update -qq
-    pm_install git curl wget unzip zsh tmux ripgrep build-essential xclip python3 python3-pip btop
+    pm_install git curl wget unzip zsh tmux ripgrep build-essential xclip python3 python3-pip btop golang-go fzf
     # bat y fd se llaman batcat/fdfind aquí; eza sólo está en 24.04+
-    pm_try fzf fd-find zoxide direnv bat golang-go eza yazi lazydocker atuin gdu
+    pm_try fd-find zoxide direnv bat eza yazi lazydocker atuin gdu gh
     ;;
   arch)
     pm_install git curl wget unzip zsh tmux ripgrep base-devel xclip python python-pip btop \
       fzf fd zoxide direnv bat eza go neovim fontconfig python-libtmux
-    pm_try lazygit lazydocker atuin gdu fnm ttf-jetbrains-mono-nerd yazi
+    pm_try lazygit lazydocker atuin gdu github-cli fnm ttf-jetbrains-mono-nerd yazi
     ;;
   fedora)
     pm_install git curl wget unzip zsh tmux ripgrep xclip python3 python3-pip btop \
       fzf fd-find zoxide direnv bat eza golang neovim fontconfig python3-libtmux
-    pm_try lazygit lazydocker atuin gdu yazi @development-tools
+    pm_try lazygit lazydocker atuin gdu gh yazi @development-tools
     ;;
 esac
 
@@ -119,6 +125,16 @@ mkdir -p "$HOME/.local/bin"
 if has batcat && ! has bat; then ln -sf "$(command -v batcat)" "$HOME/.local/bin/bat"; fi
 if has fdfind && ! has fd;  then ln -sf "$(command -v fdfind)" "$HOME/.local/bin/fd";  fi
 export PATH="$HOME/.local/bin:$PATH"
+export PATH="$HOME/.cargo/bin:$PATH"
+
+# Focusd is available through Cargo; keep it optional when Rust is not installed.
+if ! has focusd; then
+  if has cargo; then
+    cargo install focusd --locked || warn "no se pudo instalar focusd con cargo"
+  else
+    warn "para instalar focusd, instala Rust/Cargo y ejecuta cargo install focusd --locked"
+  fi
+fi
 
 # ── eza: en Ubuntu <24.04 no está en los repos ────────────────────────────────
 if ! has eza && [ "$FAMILY" = debian ]; then
@@ -195,6 +211,18 @@ if has fc-list && ! fc-list | grep -i "JetBrainsMono Nerd Font" >/dev/null; then
 fi
 
 {{ end -}}
+
+# gh-dash is distributed as a GitHub CLI extension, which requires a login.
+if has gh; then
+  if ! gh extension list 2>/dev/null | awk '{print $1}' | grep -qx 'gh-dash'; then
+    if gh auth status -h github.com >/dev/null 2>&1; then
+      log "Instalando la extensión gh-dash"
+      gh extension install dlvhdr/gh-dash || warn "no se pudo instalar gh-dash; ejecuta gh extension install dlvhdr/gh-dash"
+    else
+      warn "para instalar gh-dash, ejecuta gh auth login y después gh extension install dlvhdr/gh-dash"
+    fi
+  fi
+fi
 
 # tmux-window-name ejecuta su script con /usr/bin/env python3.
 if ! python3 -c 'import libtmux' >/dev/null 2>&1; then

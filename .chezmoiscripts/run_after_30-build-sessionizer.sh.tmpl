@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source_dir={{ .chezmoi.sourceDir | quote }}/project/tmux-sessionizer
+mkdir -p "$HOME/.local/bin"
+tmp_binary=$(mktemp "$HOME/.local/bin/.tmux-sessionizer.XXXXXXXX")
+trap 'rm -f "$tmp_binary"' EXIT
+(cd "$source_dir" && go build -o "$tmp_binary" .)
+chmod 755 "$tmp_binary"
+mv -f "$tmp_binary" "$HOME/.local/bin/tmux-sessionizer"

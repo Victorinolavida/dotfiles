@@ -1,0 +1,150 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+func TestChecksumMatchesExistingShellSessionNames(t *testing.T) {
+	for _, path := range []string{"/tmp/my project", "/tmp/a.b", "/tmp/café"} {
+		cmd := exec.Command("cksum")
+		cmd.Stdin = strings.NewReader(path)
+		output, err := cmd.Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		fields := strings.Fields(string(output))
+		want, err := strconv.ParseUint(fields[0], 10, 32)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := posixChecksum([]byte(path)); uint64(got) != want {
+			t.Fatalf("checksum %q: got %d want %d", path, got, want)
+		}
+	}
+}
+func TestDiscoverRespectsRootsAndBothIgnoreLists(t *testing.T) {
+	root := t.TempDir()
+	root, _ = canonical(root)
+	state := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", state)
+	t.Setenv("PATH", t.TempDir())
+	for _, p := range []string{"project/nested", "other", ".git/objects", "__pycache__/compiled", "private/secret", ".hidden/secret"} {
+		if err := os.MkdirAll(filepath.Join(root, p), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	outside := t.TempDir()
+	if err := saveHistory(outside); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveHistory(filepath.Join(root, "private", "secret")); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveHistory(filepath.Join(root, "other")); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	discover(config{Roots: []string{root}, Exclude: []string{"private"}, IncludeHidden: true}, func(p string) bool { got = append(got, p); return true })
+	want := []string{filepath.Join(root, "other"), root, filepath.Join(root, ".hidden"), filepath.Join(root, ".hidden", "secret"), filepath.Join(root, "project"), filepath.Join(root, "project", "nested")}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %q want %q", got, want)
+	}
+}
+func TestSelectProjectCreatesSession(t *testing.T) {
+	bin := t.TempDir()
+	state := t.TempDir()
+	root := filepath.Join(t.TempDir(), "project with spaces")
+	if e := os.Mkdir(root, 0755); e != nil {
+		t.Fatal(e)
+	}
+	root, _ = canonical(root)
+	log := filepath.Join(state, "calls")
+	fake := filepath.Join(bin, "tmux")
+	script := fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' \"$*\" >> %q\nif [ \"$1\" = has-session ]; then exit 1; fi\n", log)
+	if e := os.WriteFile(fake, []byte(script), 0755); e != nil {
+		t.Fatal(e)
+	}
+	t.Setenv("PATH", bin)
+	t.Setenv("XDG_STATE_HOME", state)
+	t.Setenv("TMUX", "")
+	if e := selectProject(root, "", "client-test"); e != nil {
+		t.Fatal(e)
+	}
+	b, e := os.ReadFile(log)
+	if e != nil {
+		t.Fatal(e)
+	}
+	calls := string(b)
+	if !strings.Contains(calls, "new-session -d -s ") || !strings.Contains(calls, "-c "+root) || !strings.Contains(calls, "switch-client -c client-test") {
+		t.Fatal(calls)
+	}
+	if got := history(); len(got) != 1 || got[0] != root {
+		t.Fatalf("history: %v", got)
+	}
+}
+
+func TestExistingSessionOpensRequestedAppInNewWindow(t *testing.T) {
+	bin := t.TempDir()
+	state := t.TempDir()
+	root := t.TempDir()
+	root, _ = canonical(root)
+	log := filepath.Join(state, "calls")
+	fake := filepath.Join(bin, "tmux")
+	script := fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' \"$*\" >> %q\nexit 0\n", log)
+	if e := os.WriteFile(fake, []byte(script), 0755); e != nil {
+		t.Fatal(e)
+	}
+	if e := os.WriteFile(filepath.Join(bin, "yazi"), []byte("#!/bin/sh\n"), 0755); e != nil {
+		t.Fatal(e)
+	}
+	t.Setenv("PATH", bin)
+	t.Setenv("XDG_STATE_HOME", state)
+	if e := selectProject(root, "ctrl-y", "client-test"); e != nil {
+		t.Fatal(e)
+	}
+	b, e := os.ReadFile(log)
+	if e != nil {
+		t.Fatal(e)
+	}
+	calls := string(b)
+	if strings.Contains(calls, "new-session") || !strings.Contains(calls, "new-window -t ="+sessionName(root)+": -c "+root+" yazi .") || !strings.Contains(calls, "switch-client -c client-test") {
+		t.Fatal(calls)
+	}
+}
+
+func TestDiscoveryMaxDepthAppliesToHistoryAndOverlappingRoots(t *testing.T) {
+	root := t.TempDir()
+	root, _ = canonical(root)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("PATH", t.TempDir())
+	deep := filepath.Join(root, "one", "two", "three", "four")
+	if err := os.MkdirAll(deep, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveHistory(deep); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	discover(config{Roots: []string{root}, MaxDepth: 3}, func(p string) bool { got = append(got, p); return true })
+	want := []string{root, filepath.Join(root, "one"), filepath.Join(root, "one", "two"), filepath.Join(root, "one", "two", "three")}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %q want %q", got, want)
+	}
+	got = nil
+	discover(config{Roots: []string{root, filepath.Join(root, "one")}, MaxDepth: 3}, func(p string) bool { got = append(got, p); return true })
+	if len(got) == 0 || got[0] != deep {
+		t.Fatalf("nested root should allow recent project: %v", got)
+	}
+	got = nil
+	discover(config{Roots: []string{root}}, func(p string) bool { got = append(got, p); return true })
+	if len(got) == 0 || got[0] != deep {
+		t.Fatalf("zero depth should be unlimited: %v", got)
+	}
+}
