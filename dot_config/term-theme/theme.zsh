@@ -1,8 +1,7 @@
 # Adapts the shell to the mode saved by `term-theme`. Sourced by ~/.zshrc after
-# ~/.p10k.zsh. Dark is the default and needs no changes.
+# ~/.p10k.zsh. Dark is the default.
 if [[ "$(cat ~/.local/state/term-theme/mode 2>/dev/null)" == light ]]; then
   export FZF_DEFAULT_OPTS_FILE=~/.config/term-theme/fzf-light.opts
-  export BAT_THEME=ansi   # follows the terminal palette
 
   # The prompt uses fixed 256-color numbers made for dark backgrounds. Replace
   # each one with a similar color that is readable on the light background.
@@ -13,8 +12,12 @@ if [[ "$(cat ~/.local/state/term-theme/mode 2>/dev/null)" == light ]]; then
     101 58  66 23  37 23  134 91  168 125  161 125  129 92  135 92  99 56  96 127
   )
 else
-  unset FZF_DEFAULT_OPTS_FILE BAT_THEME
-  typeset -gA _term_theme_p10k=()
+  unset FZF_DEFAULT_OPTS_FILE
+  # Prompt colors that are too dim on the dark background
+  typeset -gA _term_theme_p10k=(
+    31 74  160 203  196 203  244 102  242 102  66 109  32 67  134 177
+    94 179  96 139  99 103  125 198  129 140  130 208  161 204  166 173
+  )
 fi
 
 if (( $#_term_theme_p10k )); then
@@ -36,3 +39,7 @@ if (( $#_term_theme_p10k )); then
   }
 fi
 unset _term_theme_p10k
+
+export BAT_THEME=ansi                    # follows the terminal palette
+typeset -gA ZSH_HIGHLIGHT_STYLES
+ZSH_HIGHLIGHT_STYLES[comment]='fg=8'     # the default is black, unreadable on dark

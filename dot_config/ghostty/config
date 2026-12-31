@@ -9,6 +9,8 @@ font-size = 16
 # el tema de tmux, así que el fondo del terminal y el de tmux no se notan.
 theme = Kanagawa Dragon
 background-opacity = 1.0
+# Texto atenuado legible (contraste 4.5:1); el valor por defecto es 0.5
+faint-opacity = 0.64
 cursor-style = block
 cursor-style-blink = false
 
