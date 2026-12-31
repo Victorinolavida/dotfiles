@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"sort"
@@ -51,41 +52,117 @@ func preview(enc string) error {
 	return nil
 }
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
+
+const pickerColors = "--color=fg:#c5c9c5,bg:#181616,fg+:#c5c9c5,bg+:#282727,preview-bg:#181616,border:#625e5a,header:#8ba4b0,prompt:#8ea4a2,pointer:#c4746e,marker:#8a9a7b,spinner:#c4b28a,info:#c4b28a"
+
+// fzfResult is the output of fzf run with --print0, --print-query and --expect.
+type fzfResult struct {
+	query, key, record string
+	canceled           bool
+}
+
+func parseFzf(out string) fzfResult {
+	parts := strings.Split(out, "\x00")
+	var r fzfResult
+	for i, field := range []*string{&r.query, &r.key, &r.record} {
+		if i < len(parts) {
+			*field = parts[i]
+		}
+	}
+	return r
+}
+
+func runFzf(input io.Reader, args ...string) (fzfResult, error) {
+	f := exec.Command("fzf", append([]string{"--print0", "--print-query", "--layout=reverse", pickerColors}, args...)...)
+	f.Stdin = input
+	f.Stderr = os.Stderr
+	out, e := f.Output()
+	if e != nil {
+		var ex *exec.ExitError
+		if !errors.As(e, &ex) || (ex.ExitCode() != 1 && ex.ExitCode() != 130) {
+			return fzfResult{}, fmt.Errorf("fzf: %w", e)
+		}
+		if ex.ExitCode() == 130 {
+			return fzfResult{canceled: true}, nil
+		}
+		// Exit code 1 means nothing matched; the query and key are still printed.
+	}
+	return parseFzf(string(out)), nil
+}
+
+// pick returns the chosen folder and the key that selected it. Canceling the
+// new-folder prompt returns to the picker with the same query.
 func pick() (string, string, error) {
+	query := ""
+	for {
+		r, e := pickExisting(query)
+		if e != nil || r.canceled {
+			return "", "", e
+		}
+		selected := ""
+		if r.record != "" {
+			if selected, e = decode(strings.SplitN(r.record, "\t", 2)[0]); e != nil {
+				return "", "", e
+			}
+		}
+		if r.key != "ctrl-n" {
+			return selected, r.key, nil
+		}
+		parent, name := selected, ""
+		if parent == "" {
+			// Nothing matched: offer the typed text as a folder in the first root.
+			if parent, e = firstRoot(); e != nil {
+				return "", "", e
+			}
+			name = r.query
+		}
+		p, key, e := promptNewFolder(folderPrefix(parent) + name)
+		if e != nil || p != "" {
+			return p, key, e
+		}
+		query = r.query
+	}
+}
+
+func pickExisting(query string) (fzfResult, error) {
 	exe, e := os.Executable()
 	if e != nil {
-		return "", "", e
+		return fzfResult{}, e
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	producer := exec.CommandContext(ctx, exe, "--list")
 	input, e := producer.StdoutPipe()
 	if e != nil {
-		return "", "", e
+		return fzfResult{}, e
 	}
 	producer.Stderr = os.Stderr
 	if e = producer.Start(); e != nil {
-		return "", "", e
+		return fzfResult{}, e
 	}
-	f := exec.Command("fzf", "--read0", "--print0", "--delimiter=\t", "--with-nth=2..", "--nth=2..", "--no-sort", "--layout=reverse", "--expect=ctrl-e,ctrl-y", "--prompt=Project > ", "--header=Enter: shell · Ctrl-E: Neovim · Ctrl-Y: Yazi", "--preview", quote(exe)+" --preview {1}", "--preview-window=right,30%,wrap", "--color=fg:#c5c9c5,bg:#181616,fg+:#c5c9c5,bg+:#282727,preview-bg:#181616,border:#625e5a,header:#8ba4b0,prompt:#8ea4a2,pointer:#c4746e,marker:#8a9a7b,spinner:#c4b28a,info:#c4b28a")
-	f.Stdin = input
-	f.Stderr = os.Stderr
-	out, e := f.Output()
+	r, e := runFzf(input, "--read0", "--delimiter=\t", "--with-nth=2..", "--nth=2..", "--no-sort", "--expect=ctrl-e,ctrl-y,ctrl-n", "--query="+query, "--prompt=Project > ", "--header=Enter: shell · Ctrl-E: Neovim · Ctrl-Y: Yazi · Ctrl-N: new folder", "--preview", quote(exe)+" --preview {1}", "--preview-window=right,30%,wrap")
 	cancel()
 	_ = input.Close()
 	_ = producer.Wait()
-	if e != nil {
-		var ex *exec.ExitError
-		if errors.As(e, &ex) && (ex.ExitCode() == 1 || ex.ExitCode() == 130) {
-			return "", "", nil
+	return r, e
+}
+
+// promptNewFolder uses an empty fzf list to edit the full path of the folder.
+// It asks again when the folder cannot be created and returns an empty path
+// when canceled.
+func promptNewFolder(path string) (string, string, error) {
+	header := "Enter: create and open · Ctrl-D: delete last folder · Ctrl-E: Neovim · Ctrl-Y: Yazi · Esc: back"
+	problem := ""
+	for {
+		// --filepath-word makes the word action stop at path separators.
+		r, e := runFzf(strings.NewReader(""), "--disabled", "--no-info", "--filepath-word", "--bind=ctrl-d:backward-kill-word", "--expect=ctrl-e,ctrl-y", "--query="+path, "--prompt=New folder > ", "--header="+header+problem)
+		if e != nil || r.canceled {
+			return "", "", e
 		}
-		return "", "", fmt.Errorf("fzf: %w", e)
+		p, e := createFolder(r.query)
+		if e == nil {
+			return p, r.key, nil
+		}
+		path, problem = r.query, "\nError: "+e.Error()
 	}
-	parts := strings.Split(string(out), "\x00")
-	if len(parts) < 2 {
-		return "", "", nil
-	}
-	fields := strings.SplitN(parts[1], "\t", 2)
-	p, e := decode(fields[0])
-	return p, parts[0], e
 }

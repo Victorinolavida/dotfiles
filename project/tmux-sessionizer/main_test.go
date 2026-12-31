@@ -148,3 +148,53 @@ func TestDiscoveryMaxDepthAppliesToHistoryAndOverlappingRoots(t *testing.T) {
 		t.Fatalf("zero depth should be unlimited: %v", got)
 	}
 }
+
+func TestCreateFolder(t *testing.T) {
+	h, _ := canonical(t.TempDir())
+	t.Setenv("HOME", h)
+	for path, want := range map[string]string{
+		"~/app":                         "app",
+		"~/app/":                        "app",
+		" ~/my app ":                    "my app",
+		"~/client/api":                  "client/api",
+		"~":                             ".",
+		folderPrefix(h) + "x":           "x",
+		filepath.Join(h, "abs", "path"): "abs/path",
+	} {
+		for i := 0; i < 2; i++ { // The second call opens the existing folder.
+			got, err := createFolder(path)
+			if err != nil || got != filepath.Join(h, want) {
+				t.Fatalf("create %q: got %q, %v", path, got, err)
+			}
+		}
+	}
+	if err := os.WriteFile(filepath.Join(h, "file"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"", "  ", ".", "app", "../app", "~app", "~/file", "~/file/app"} {
+		if got, err := createFolder(path); err == nil {
+			t.Fatalf("create %q should fail, got %q", path, got)
+		}
+	}
+}
+
+func TestFolderPrefix(t *testing.T) {
+	t.Setenv("HOME", "/home/me")
+	for path, want := range map[string]string{"/": "/", "/home/me": "~/", "/home/me/dev": "~/dev/", "/opt/x": "/opt/x/"} {
+		if got := folderPrefix(path); got != want {
+			t.Fatalf("prefix %q: got %q want %q", path, got, want)
+		}
+	}
+}
+
+func TestParseFzf(t *testing.T) {
+	for out, want := range map[string]fzfResult{
+		"":                                 {},
+		"zzz\x00ctrl-n\x00":                {query: "zzz", key: "ctrl-n"},
+		"foo\x00\x00L3RtcA\ttmp\t/tmp\x00": {query: "foo", record: "L3RtcA\ttmp\t/tmp"},
+	} {
+		if got := parseFzf(out); got != want {
+			t.Fatalf("parse %q: got %+v want %+v", out, got, want)
+		}
+	}
+}

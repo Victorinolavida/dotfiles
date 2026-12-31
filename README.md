@@ -70,6 +70,12 @@ the selected folder's shell session. `Ctrl+E` opens Neovim and `Ctrl+Y` opens
 Yazi in a new window in that session. You can also run
 `tmux-sessionizer /path/to/project` directly.
 
+To create a folder without leaving the picker, highlight its parent and press
+`Ctrl+N`. The prompt holds the full path: type a name after it (`client/api`
+creates both levels), or edit it with `Backspace` for a character and `Ctrl+D`
+for the last folder. If nothing matches your search, `Ctrl+N` offers the typed
+text as a new folder in the first configured root. `Enter`, `Ctrl+E`, and `Ctrl+Y` create and open it; `Esc` returns to the picker.
+
 The picker searches `~/Development` and `~/Documents` up to three levels deep.
 Edit `~/.config/tmux-sessionizer/config.json` with `chezmoi edit` to choose
 search roots, set `max_depth` (the root is level 0; `0` means unlimited), add
@@ -134,6 +140,98 @@ sudo pacman -S sway swaybg wmenu wireplumber    # Arch
 ```
 
 On Linux, choose Sway at the login screen.
+
+## Additional tools (not installed by the bootstrap)
+
+These are the other tools on my Mac, as of 2026-12-30. The dotfiles work without
+them, and `chezmoi apply` does not install them. Together with the bootstrap
+table above, this is the full list of command-line tools I install myself.
+
+| Category | Tools |
+| --- | --- |
+| Containers and Kubernetes | colima, k9s, helm, kind, minikube, Docker Desktop (docker, docker-compose, kubectl) |
+| Databases and APIs | dbmate, pgcli, sqlc, supabase, buf, k6 |
+| Cloud and deployment | AWS CLI, aws-cdk, vercel |
+| AI | Claude Code, codex, ollama |
+| Go | air, dlv, gopls, gofumpt, goimports, godef, godoc, gomodifytags, gore, gotests, impl, wails, golangci-lint |
+| JavaScript and TypeScript | Bun, pnpm, corepack, typescript, typescript-language-server, prettier |
+| Python | uv, ruff, basedpyright |
+| Rust | rustup, rust (Homebrew), cargo-sweep |
+| .NET | .NET SDK 10, csharp-ls, dotnet-ef |
+| Shell, Lua, and web editor tooling | shellcheck, shfmt, stylua, bash-language-server, yaml-language-server, vscode-langservers-extracted, tree-sitter-cli |
+| Editors and window management | emacs-mac 29, emacs-lsp-booster, VS Code (`code`), Zed, Ghostty, AeroSpace |
+| Build tools and libraries | cmake, meson, gcc, libgccjit, libtool, mingw-w64, just, portaudio |
+| Terminal and system utilities | zellij, coreutils, tree, wget, mtr, ispell |
+| Media and documents | ffmpeg, poppler, BasicTeX |
+| Fonts | Fira Code, IntoneMono Nerd Font |
+| Learning | bootdev |
+| Package managers | Nix |
+
+To reinstall them, run only the groups you need.
+
+Homebrew:
+
+```sh
+brew install basedpyright buf cmake colima coreutils dbmate ffmpeg gcc \
+  golangci-lint helm ispell k6 kind libgccjit libtool meson mingw-w64 minikube \
+  mtr ollama pgcli poppler portaudio prettier ruff rust shellcheck shfmt sqlc \
+  stylua tree typescript-language-server wget
+brew install derailed/k9s/k9s supabase/tap/supabase \
+  railwaycat/emacsmacport/emacs-mac@29
+brew install --cask basictex codex ghostty nikitabobko/tap/aerospace \
+  font-fira-code font-intone-mono-nerd-font
+```
+
+npm (global packages belong to the active fnm Node version, so repeat this after
+switching versions):
+
+```sh
+npm install -g aws-cdk bash-language-server corepack pnpm tree-sitter-cli \
+  typescript typescript-language-server vercel vscode-langservers-extracted \
+  yaml-language-server
+```
+
+Go:
+
+```sh
+go install github.com/air-verse/air@latest
+go install github.com/bootdotdev/bootdev@latest
+go install github.com/go-delve/delve/cmd/dlv@latest
+go install github.com/rogpeppe/godef@latest
+go install golang.org/x/tools/cmd/godoc@latest
+go install golang.org/x/tools/cmd/goimports@latest
+go install golang.org/x/tools/gopls@latest
+go install mvdan.cc/gofumpt@latest
+go install github.com/fatih/gomodifytags@latest
+go install github.com/x-motemen/gore/cmd/gore@latest
+go install github.com/cweill/gotests/gotests@latest
+go install github.com/josharian/impl@latest
+go install github.com/wailsapp/wails/v2/cmd/wails@latest
+```
+
+Cargo and .NET:
+
+```sh
+cargo install --locked cargo-sweep emacs-lsp-booster just zellij
+dotnet tool install -g csharp-ls
+dotnet tool install -g dotnet-ef
+```
+
+Install the rest from their official sites:
+[AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html),
+[Bun](https://bun.sh/docs/installation),
+[Claude Code](https://code.claude.com/docs/en/setup),
+[Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/),
+[.NET SDK](https://dotnet.microsoft.com/download),
+[Nix](https://nixos.org/download/),
+[rustup](https://rustup.rs/),
+[uv](https://docs.astral.sh/uv/getting-started/installation/),
+[VS Code](https://code.visualstudio.com/docs/setup/mac), and
+[Zed](https://zed.dev/download).
+
+This list is maintained by hand. To see what is currently installed, run
+`brew leaves`, `brew list --cask`, `npm ls -g --depth=0`, `ls ~/go/bin`,
+`cargo install --list`, and `dotnet tool list -g`.
 
 ## Updating and troubleshooting
 

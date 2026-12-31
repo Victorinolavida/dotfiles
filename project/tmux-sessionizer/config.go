@@ -79,3 +79,36 @@ func canonical(p string) (string, error) {
 	}
 	return a, nil
 }
+
+// firstRoot returns the first configured root that exists.
+func firstRoot() (string, error) {
+	c, e := loadConfig()
+	if e != nil {
+		return "", e
+	}
+	for _, root := range c.Roots {
+		if p, e := canonical(root); e == nil {
+			return p, nil
+		}
+	}
+	return "", errors.New("no configured root exists")
+}
+
+// folderPrefix returns p as shown to the user, ready to append a name.
+func folderPrefix(p string) string {
+	return strings.TrimSuffix(displayPath(p), "/") + "/"
+}
+
+// createFolder makes path and any missing parents. An existing folder is
+// returned as is, so asking for one twice just opens it.
+func createFolder(path string) (string, error) {
+	path = strings.TrimSpace(path)
+	if path != "~" && !strings.HasPrefix(path, "~/") && !filepath.IsAbs(path) {
+		return "", errors.New("the path must start with ~/ or /")
+	}
+	p := filepath.Clean(expand(path))
+	if e := os.MkdirAll(p, 0755); e != nil {
+		return "", e
+	}
+	return canonical(p)
+}

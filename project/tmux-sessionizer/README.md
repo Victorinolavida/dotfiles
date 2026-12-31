@@ -20,6 +20,13 @@ are stored in `$XDG_STATE_HOME/tmux-sessionizer/recent.json`, or
 
 Enter opens the selected folder's shell session. Ctrl+E and Ctrl+Y create a new
 Neovim or Yazi window in that session.
+Ctrl+N edits the full path of a new folder, starting from the highlighted one, or
+from the first existing root plus the typed text when nothing matches. Ctrl+D
+deletes the last folder of the path. The path must start with `~/` or `/`;
+missing parents are created and an existing folder is simply opened. A folder
+outside the roots, below `max_depth`, or with an excluded or hidden name opens
+but is not listed later.
+Ctrl+N therefore no longer moves down in the list; use the arrows or Ctrl+J.
 A direct path argument opens a shell
 session without the picker. Existing sessions use the previous shell script's
 POSIX cksum-based names. A popup is used for a tmux client; the parent process
