@@ -116,6 +116,9 @@ fi
 # p10k
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
 
+# Modo claro u oscuro (ver `term-theme`); después de p10k porque ajusta sus colores
+[[ ! -f ~/.config/term-theme/theme.zsh ]] || source ~/.config/term-theme/theme.zsh
+
 # Guardas como las del resto del archivo: si el bootstrap no logró instalar
 # alguno de los dos, sin esto cada arranque de shell escupe un error.
 command -v direnv &>/dev/null && eval "$(direnv hook zsh)"

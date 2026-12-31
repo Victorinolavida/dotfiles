@@ -198,3 +198,23 @@ func TestParseFzf(t *testing.T) {
 		}
 	}
 }
+
+func TestPickerColorsFollowTermTheme(t *testing.T) {
+	h := t.TempDir()
+	t.Setenv("HOME", h)
+	if pickerColors() != darkColors {
+		t.Fatal("dark must be the default")
+	}
+	dir := filepath.Join(h, ".local", "state", "term-theme")
+	if e := os.MkdirAll(dir, 0o755); e != nil {
+		t.Fatal(e)
+	}
+	for mode, want := range map[string]string{"light": lightColors, "dark": darkColors} {
+		if e := os.WriteFile(filepath.Join(dir, "mode"), []byte(mode+"\n"), 0o644); e != nil {
+			t.Fatal(e)
+		}
+		if pickerColors() != want {
+			t.Fatalf("wrong colors for %s", mode)
+		}
+	}
+}

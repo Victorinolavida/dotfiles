@@ -1,0 +1,24 @@
+# Kanagawa Lotus with its accents darkened so that every color reads as text on
+# the background (WCAG contrast of at least 4.5:1). Used by `term-theme light`.
+palette = 0=#1f1f28
+palette = 1=#bd3649
+palette = 2=#5a6f3f
+palette = 3=#8c6000
+palette = 4=#4d699b
+palette = 5=#a34c6a
+palette = 6=#506e69
+palette = 7=#545464
+palette = 8=#696861
+palette = 9=#af262a
+palette = 10=#4a6140
+palette = 11=#6a593c
+palette = 12=#385f85
+palette = 13=#624c83
+palette = 14=#445f57
+palette = 15=#43436c
+background = #f2ecbc
+foreground = #545464
+cursor-color = #43436c
+cursor-text = #f2ecbc
+selection-background = #c9cbd1
+selection-foreground = #43436c

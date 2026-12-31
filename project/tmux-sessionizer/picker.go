@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"sort"
 	"strings"
 )
@@ -53,7 +54,17 @@ func preview(enc string) error {
 }
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
 
-const pickerColors = "--color=fg:#c5c9c5,bg:#181616,fg+:#c5c9c5,bg+:#282727,preview-bg:#181616,border:#625e5a,header:#8ba4b0,prompt:#8ea4a2,pointer:#c4746e,marker:#8a9a7b,spinner:#c4b28a,info:#c4b28a"
+const darkColors = "--color=fg:#c5c9c5,bg:#181616,fg+:#c5c9c5,bg+:#282727,preview-bg:#181616,border:#625e5a,header:#8ba4b0,prompt:#8ea4a2,pointer:#c4746e,marker:#8a9a7b,spinner:#c4b28a,info:#c4b28a"
+const lightColors = "--color=light,fg:#545464,bg:#f2ecbc,hl:#5a6f3f,fg+:#43436c,bg+:#e7dba0,hl+:#516439,border:#85847b,header:#4d699b,prompt:#506e69,pointer:#bd3649,marker:#69814a,spinner:#6f6a3b,info:#6f6a3b,preview-fg:#545464,preview-bg:#f2ecbc,gutter:#f2ecbc"
+
+// pickerColors follows the mode saved by term-theme; dark is the default.
+func pickerColors() string {
+	mode, _ := os.ReadFile(filepath.Join(home(), ".local", "state", "term-theme", "mode"))
+	if strings.TrimSpace(string(mode)) == "light" {
+		return lightColors
+	}
+	return darkColors
+}
 
 // fzfResult is the output of fzf run with --print0, --print-query and --expect.
 type fzfResult struct {
@@ -73,7 +84,7 @@ func parseFzf(out string) fzfResult {
 }
 
 func runFzf(input io.Reader, args ...string) (fzfResult, error) {
-	f := exec.Command("fzf", append([]string{"--print0", "--print-query", "--layout=reverse", pickerColors}, args...)...)
+	f := exec.Command("fzf", append([]string{"--print0", "--print-query", "--layout=reverse", pickerColors()}, args...)...)
 	f.Stdin = input
 	f.Stderr = os.Stderr
 	out, e := f.Output()

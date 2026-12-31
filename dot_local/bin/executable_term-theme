@@ -1,0 +1,25 @@
+#!/bin/sh
+# Switch the terminal between dark (default) and light: term-theme [light|dark|toggle]
+# The mode is saved in ~/.local/state/term-theme; Ghostty, tmux, zsh and the
+# sessionizer read it from there. With no argument, print the current mode.
+set -eu
+state="$HOME/.local/state/term-theme"
+current=$(cat "$state/mode" 2>/dev/null || echo dark)
+case "${1:-status}" in
+  status) echo "$current"; exit ;;
+  light|dark) mode=$1 ;;
+  toggle) if [ "$current" = light ]; then mode=dark; else mode=light; fi ;;
+  *) echo "usage: term-theme [light|dark|toggle]" >&2; exit 2 ;;
+esac
+
+mkdir -p "$state"
+echo "$mode" > "$state/mode"
+# Ghostty loads this file last, so it overrides the dark theme in the config
+if [ "$mode" = light ]; then
+  printf 'theme = kanagawa-lotus-aa\nfaint-opacity = 0.86\n' > "$state/ghostty"
+else
+  : > "$state/ghostty"
+fi
+if tmux info >/dev/null 2>&1; then tmux source-file "$HOME/.tmux.conf"; fi
+echo "Terminal theme: $mode. Reload Ghostty (Cmd+Shift+, on macOS, Ctrl+Shift+, on Linux)"
+echo "and run 'exec zsh' in shells that are already open."
