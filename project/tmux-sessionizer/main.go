@@ -96,6 +96,7 @@ func run() error {
 	}
 	return selectProject(p, a, client)
 }
+
 func main() {
 	if e := run(); e != nil && !errors.Is(e, io.EOF) {
 		fmt.Fprintln(os.Stderr, "tmux-sessionizer:", e)

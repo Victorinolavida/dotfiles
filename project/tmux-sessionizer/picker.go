@@ -19,6 +19,16 @@ func decode(s string) (string, error) {
 	return string(b), e
 }
 
+// These use the terminal palette, so they follow the light and dark themes.
+const (
+	activeMarker = "\x1b[32m●\x1b[0m"
+	recentMarker = "\x1b[33m○\x1b[0m"
+)
+
+func dim(s string) string  { return "\x1b[2m" + s + "\x1b[0m" }
+func bold(s string) string { return "\x1b[1m" + s + "\x1b[0m" }
+func blue(s string) string { return "\x1b[34m" + s + "\x1b[0m" }
+
 func preview(enc string) error {
 	p, e := decode(enc)
 	if e != nil {
@@ -28,27 +38,33 @@ func preview(enc string) error {
 	if e != nil {
 		return e
 	}
-	fmt.Println(displayPath(p))
+	fmt.Println(bold(printable(displayPath(p))))
 	git := exec.Command("git", "-C", p, "rev-parse", "--abbrev-ref", "HEAD")
 	if b, e := git.Output(); e == nil {
-		fmt.Printf("Branch: %s\n", strings.TrimSpace(string(b)))
+		fmt.Println(dim("Branch: ") + strings.TrimSpace(string(b)))
 	}
 	fmt.Println()
 	entries, e := os.ReadDir(p)
 	if e != nil {
 		return e
 	}
-	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
+	// Folders first, then files, both by name.
+	sort.Slice(entries, func(i, j int) bool {
+		if a, b := entries[i].IsDir(), entries[j].IsDir(); a != b {
+			return a
+		}
+		return entries[i].Name() < entries[j].Name()
+	})
 	for i, d := range entries {
 		if i >= 80 {
-			fmt.Println("…")
+			fmt.Println(dim(fmt.Sprintf("… %d more", len(entries)-i)))
 			break
 		}
-		suffix := ""
+		name := printable(d.Name())
 		if d.IsDir() {
-			suffix = "/"
+			name = blue(name + "/")
 		}
-		fmt.Println(d.Name() + suffix)
+		fmt.Println(name)
 	}
 	return nil
 }
@@ -151,7 +167,17 @@ func pickExisting(query string) (fzfResult, error) {
 	if e = producer.Start(); e != nil {
 		return fzfResult{}, e
 	}
-	r, e := runFzf(input, "--read0", "--delimiter=\t", "--with-nth=2..", "--nth=2..", "--no-sort", "--expect=ctrl-e,ctrl-y,ctrl-n", "--query="+query, "--prompt=Project > ", "--header=Enter: shell · Ctrl-E: Neovim · Ctrl-Y: Yazi · Ctrl-N: new folder", "--preview", quote(exe)+" --preview {1}", "--preview-window=right,30%,wrap")
+	header := "Enter: shell · Ctrl-E: Neovim · Ctrl-Y: Yazi · Ctrl-N: new folder\n" + activeMarker + " open session  " + recentMarker + " recent"
+	r, e := runFzf(input,
+		"--read0", "--ansi", "--delimiter=\t", "--tabstop=1",
+		// --nth counts the fields left by --with-nth: match the name, then the path.
+		"--with-nth=2..", "--nth=1,2", "--no-sort",
+		"--expect=ctrl-e,ctrl-y,ctrl-n", "--query="+query,
+		"--prompt=Project > ", "--header="+header,
+		"--preview", quote(exe)+" --preview {1}",
+		// The threshold is the preview's own width: 30 is 30% of 100 columns.
+		// Narrower terminals get the preview below, to keep the paths visible.
+		"--preview-window=right,30%,wrap,border-left,<30(down,35%,wrap,border-top)")
 	cancel()
 	_ = input.Close()
 	_ = producer.Wait()

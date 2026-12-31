@@ -14,7 +14,13 @@ names to the built-in ignore list in `config.go`, and `include_hidden` controls
 whether other hidden folders are searched. Built-in exclusions apply even when
 hidden folders are enabled. An explicit root can itself be hidden. History and
 active sessions are only shown if they satisfy the same roots, depth, and ignore rules.
-The picker does not require project markers. Recent projects
+The picker does not require project markers.
+
+Each row shows the folder name and its full path in aligned columns. A filled
+dot marks an open session and a hollow dot a recent folder; both are listed first.
+Names over 30 characters are shortened, but the search also covers the full path.
+The preview lists folders before files, and moves below the list when
+the picker is under about 100 columns wide. Recent projects
 are stored in `$XDG_STATE_HOME/tmux-sessionizer/recent.json`, or
 `~/.local/state/tmux-sessionizer/recent.json` by default.
 

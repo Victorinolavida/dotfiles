@@ -51,7 +51,7 @@ func TestDiscoverRespectsRootsAndBothIgnoreLists(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []string
-	discover(config{Roots: []string{root}, Exclude: []string{"private"}, IncludeHidden: true}, func(p string) bool { got = append(got, p); return true })
+	discover(config{Roots: []string{root}, Exclude: []string{"private"}, IncludeHidden: true}, func(p string, _ folderKind) bool { got = append(got, p); return true })
 	want := []string{filepath.Join(root, "other"), root, filepath.Join(root, ".hidden"), filepath.Join(root, ".hidden", "secret"), filepath.Join(root, "project"), filepath.Join(root, "project", "nested")}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %q want %q", got, want)
@@ -132,18 +132,18 @@ func TestDiscoveryMaxDepthAppliesToHistoryAndOverlappingRoots(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []string
-	discover(config{Roots: []string{root}, MaxDepth: 3}, func(p string) bool { got = append(got, p); return true })
+	discover(config{Roots: []string{root}, MaxDepth: 3}, func(p string, _ folderKind) bool { got = append(got, p); return true })
 	want := []string{root, filepath.Join(root, "one"), filepath.Join(root, "one", "two"), filepath.Join(root, "one", "two", "three")}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %q want %q", got, want)
 	}
 	got = nil
-	discover(config{Roots: []string{root, filepath.Join(root, "one")}, MaxDepth: 3}, func(p string) bool { got = append(got, p); return true })
+	discover(config{Roots: []string{root, filepath.Join(root, "one")}, MaxDepth: 3}, func(p string, _ folderKind) bool { got = append(got, p); return true })
 	if len(got) == 0 || got[0] != deep {
 		t.Fatalf("nested root should allow recent project: %v", got)
 	}
 	got = nil
-	discover(config{Roots: []string{root}}, func(p string) bool { got = append(got, p); return true })
+	discover(config{Roots: []string{root}}, func(p string, _ folderKind) bool { got = append(got, p); return true })
 	if len(got) == 0 || got[0] != deep {
 		t.Fatalf("zero depth should be unlimited: %v", got)
 	}
@@ -215,6 +215,50 @@ func TestPickerColorsFollowTermTheme(t *testing.T) {
 		}
 		if pickerColors() != want {
 			t.Fatalf("wrong colors for %s", mode)
+		}
+	}
+}
+
+func TestDiscoverReportsRecentFolders(t *testing.T) {
+	root, _ := canonical(t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("PATH", t.TempDir())
+	recent := filepath.Join(root, "recent")
+	if e := os.Mkdir(recent, 0o755); e != nil {
+		t.Fatal(e)
+	}
+	if e := saveHistory(recent); e != nil {
+		t.Fatal(e)
+	}
+	got := map[string]folderKind{}
+	discover(config{Roots: []string{root}}, func(p string, kind folderKind) bool { got[p] = kind; return true })
+	want := map[string]folderKind{recent: recentFolder, root: plainFolder}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v want %v", got, want)
+	}
+}
+
+func TestFormatRowAlignsColumns(t *testing.T) {
+	t.Setenv("HOME", "/home/me")
+	long := strings.Repeat("x", nameWidth+5)
+	for path, name := range map[string]string{
+		"/home/me/dev/app":        "app",
+		"/home/me/dev/café":       "café",
+		"/home/me/dev/" + long:    long[:nameWidth-1] + "…",
+		"/home/me/a\tb\n\x1b[31m": "a?b??[31m",
+	} {
+		fields := strings.Split(formatRow(path, plainFolder), "\t")
+		if len(fields) != 3 {
+			t.Fatalf("%q: got %d fields", path, len(fields))
+		}
+		if got, e := decode(fields[0]); e != nil || got != path {
+			t.Fatalf("%q: decoded %q, %v", path, got, e)
+		}
+		if n := len([]rune(fields[1])); n != nameWidth+2 || strings.TrimSpace(fields[1]) != name {
+			t.Fatalf("%q: bad name column %q", path, fields[1])
+		}
+		if want := dim(printable(displayPath(path))); fields[2] != want {
+			t.Fatalf("%q: got path %q want %q", path, fields[2], want)
 		}
 	}
 }
