@@ -5,3 +5,13 @@ project
 
 # Symlink dropped in the repo root by accident, not a dotfile
 Emacs.app
+
+{{ if ne .chezmoi.os "darwin" -}}
+# AeroSpace only exists on macOS
+.aerospace.toml
+{{ end -}}
+
+{{ if ne .chezmoi.os "linux" -}}
+# Sway only exists on Linux
+.config/sway
+{{ end -}}

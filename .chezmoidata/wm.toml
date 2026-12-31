@@ -1,0 +1,255 @@
+# Window manager settings shared by AeroSpace (macOS) and Sway (Linux).
+#
+# chezmoi generates ~/.aerospace.toml and ~/.config/sway/config from this file.
+# After editing it, run `chezmoi apply` and reload the window manager
+# (alt-shift-comma, then esc).
+#
+# Keys use AeroSpace names (alt-shift-h, alt-enter...). They mean physical
+# positions on a US keyboard on both systems, whatever layout is active.
+
+[wm]
+gap_inner = 10
+gap_outer = 10
+workspaces = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]
+
+# h/j/k/l directions, used by focus, move and join below.
+directions = [
+  { key = "h", dir = "left" },
+  { key = "j", dir = "down" },
+  { key = "k", dir = "up" },
+  { key = "l", dir = "right" },
+]
+
+# Modifiers for the generated bindings.
+[wm.mods]
+focus = "alt"                   # + direction: focus that window
+move = "alt-shift"              # + direction: move the window
+join = "alt-ctrl-shift"         # + direction: nest with the neighbouring window
+workspace = "alt"               # + number: go to workspace
+move_to_workspace = "alt-shift" # + number: take the window there
+
+# Settings that only exist on Linux.
+[wm.sway]
+alt = "Mod1"                    # what "alt" means in Sway; "Mod4" is the Super key
+menu = "wmenu-run"              # app launcher, opened with alt-space
+keyboard_layout = "latam,us"    # XKB layouts; the first one is active at login
+keyboard_options = "grp:win_space_toggle" # Super+Space switches layout
+
+# ── Bindings ─────────────────────────────────────────────────────────────────
+# Each one has a command per window manager. Leave one out to skip that system.
+# An AeroSpace command can be a list; in Sway, separate commands with ";".
+
+[[wm.bindings]]
+keys = "alt-ctrl-shift-f"
+desc = "Fullscreen"
+aerospace = "fullscreen"
+sway = "fullscreen toggle"
+
+[[wm.bindings]]
+keys = "alt-ctrl-f"
+desc = "Toggle floating"
+aerospace = ["layout floating tiling", "flatten-workspace-tree", "balance-sizes"]
+sway = "floating toggle"
+
+[[wm.bindings]]
+keys = "cmd-h"
+desc = "Disable macOS 'hide application'"
+aerospace = []
+
+[[wm.bindings]]
+keys = "cmd-alt-h"
+desc = "Disable macOS 'hide others'"
+aerospace = []
+
+[[wm.bindings]]
+keys = "alt-d"
+desc = "Tiles: switch between side by side and stacked"
+aerospace = "layout tiles horizontal vertical"
+sway = "layout toggle split"
+
+[[wm.bindings]]
+keys = "alt-comma"
+desc = "One window at a time: accordion (AeroSpace), tabs (Sway)"
+aerospace = "layout accordion horizontal vertical"
+sway = "layout toggle tabbed stacking"
+
+# Sway has no "smart" resize: try both directions. They run as separate commands
+# because Sway stops at the first one that fails.
+[[wm.bindings]]
+keys = "alt-shift-minus"
+desc = "Shrink window"
+aerospace = "resize smart -50"
+sway = "exec 'swaymsg resize shrink width 50 px; swaymsg resize shrink height 50 px'"
+
+[[wm.bindings]]
+keys = "alt-shift-equal"
+desc = "Grow window"
+aerospace = "resize smart +50"
+sway = "exec 'swaymsg resize grow width 50 px; swaymsg resize grow height 50 px'"
+
+[[wm.bindings]]
+keys = "alt-tab"
+desc = "Previous workspace"
+aerospace = "workspace-back-and-forth"
+sway = "workspace back_and_forth"
+
+[[wm.bindings]]
+keys = "alt-shift-tab"
+desc = "Move workspace to the next monitor"
+aerospace = "move-workspace-to-monitor --wrap-around next"
+sway = "move workspace to output right"
+
+[[wm.bindings]]
+keys = "alt-enter"
+desc = "Terminal"
+aerospace = "exec-and-forget open -n -a /Applications/Ghostty.app"
+sway = "exec ghostty"
+
+[[wm.bindings]]
+keys = "alt-w"
+desc = "Close window"
+aerospace = "close"
+sway = "kill"
+
+[[wm.bindings]]
+keys = "alt-v"
+desc = "Volume up"
+aerospace = "volume up"
+sway = "exec wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"
+
+[[wm.bindings]]
+keys = "alt-shift-v"
+desc = "Volume down"
+aerospace = "volume down"
+sway = "exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"
+
+[[wm.bindings]]
+keys = "alt-m"
+desc = "Mute"
+aerospace = "volume mute-toggle"
+sway = "exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+
+[[wm.bindings]]
+keys = "alt-shift-comma"
+desc = "Enter service mode"
+aerospace = "mode service"
+sway = "mode service"
+
+[[wm.bindings]]
+keys = "alt-shift-enter"
+desc = "Enter apps mode"
+aerospace = "mode apps"
+sway = "mode apps"
+
+[[wm.bindings]]
+keys = "alt-space"
+desc = "App launcher"
+sway = "exec $menu"
+
+[[wm.bindings]]
+keys = "alt-shift-e"
+desc = "Log out of Sway (asks first)"
+sway = "exec swaynag -t warning -m 'Exit Sway?' -B 'Yes, exit' 'swaymsg exit'"
+
+# ── Service mode (alt-shift-comma) ───────────────────────────────────────────
+
+[[wm.service]]
+keys = "esc"
+desc = "Reload config"
+aerospace = ["reload-config", "mode main"]
+sway = "reload; mode default"
+
+[[wm.service]]
+keys = "r"
+desc = "Reset layout (in Sway this also tiles floating windows)"
+aerospace = ["flatten-workspace-tree", "mode main"]
+sway = "[workspace=__focused__] floating enable; [workspace=__focused__] floating disable; mode default"
+
+[[wm.service]]
+keys = "f"
+desc = "Toggle floating"
+aerospace = ["layout floating tiling", "flatten-workspace-tree", "mode main"]
+sway = "floating toggle; mode default"
+
+[[wm.service]]
+keys = "backspace"
+desc = "Close every other window in the workspace"
+aerospace = ["close-all-windows-but-current", "mode main"]
+sway = "move container to workspace _keep; [workspace=__focused__] kill; [workspace=\"^_keep$\"] move container to workspace current; mode default"
+
+# ── Apps mode (alt-shift-enter) ──────────────────────────────────────────────
+# mac: name or path for `open -a`. linux: command to run. Leave one out to skip.
+
+[[wm.apps]]
+key = "g"
+mac = "Google Chrome"
+linux = "google-chrome-stable"
+
+[[wm.apps]]
+key = "d"
+mac = "/Applications/DBngin.app"
+
+[[wm.apps]]
+key = "p"
+mac = "/Applications/Bruno.app"
+linux = "bruno"
+
+[[wm.apps]]
+key = "n"
+mac = "/Applications/Notion.app"
+linux = "xdg-open https://www.notion.so"
+
+[[wm.apps]]
+key = "s"
+mac = "/Applications/Slack.app"
+linux = "slack"
+
+[[wm.apps]]
+key = "m"
+mac = "/Applications/Spotify.app"
+linux = "spotify"
+
+# ── App rules: which workspace each app opens in ─────────────────────────────
+# match: part of the app name, any case. mac_id: exact macOS bundle ID instead.
+# tile and continue only affect AeroSpace.
+
+[[wm.rules]]
+mac_id = "com.google.Chrome"
+match = "google-chrome"
+workspace = "1"
+tile = true
+continue = true
+
+[[wm.rules]]
+match = "terminal"
+workspace = "2"
+tile = true
+
+[[wm.rules]]
+match = "kitty"
+workspace = "2"
+
+[[wm.rules]]
+match = "ghostty"
+workspace = "2"
+tile = true
+
+[[wm.rules]]
+match = "dbeaver"
+workspace = "3"
+
+[[wm.rules]]
+match = "bruno"
+workspace = "4"
+
+[[wm.rules]]
+match = "notion"
+workspace = "5"
+
+[[wm.rules]]
+match = "slack"
+workspace = "6"
+
+[[wm.rules]]
+match = "spotify"
+workspace = "7"

@@ -112,6 +112,29 @@ Fedora, it tries the repositories and then the community `scottames/ghostty`
 COPR if needed. Ghostty is optional; see its [installation instructions](https://ghostty.org/docs/install/binary)
 for other platforms.
 
+### Window managers
+
+[AeroSpace](https://github.com/nikitabobko/AeroSpace) on macOS and
+[Sway](https://swaywm.org) on Linux share their shortcuts, gaps, and app rules.
+Edit `.chezmoidata/wm.toml` in the source directory (`chezmoi cd`), then run
+`chezmoi apply`; it generates `~/.aerospace.toml` on macOS and
+`~/.config/sway/config` on Linux. Press `Alt+Shift+,` and then `Esc` to reload.
+
+Shortcuts follow physical key positions on both systems, so they do not move
+when the keyboard layout changes. On Linux, `Alt+Space` opens the app launcher
+and `Alt+Shift+E` logs out. The `[wm.sway]` section sets the modifier key,
+launcher, and keyboard layouts.
+
+The bootstrap does not install either one. Install them separately:
+
+```sh
+brew install --cask nikitabobko/tap/aerospace   # macOS
+sudo dnf install sway wmenu wireplumber         # Fedora
+sudo pacman -S sway swaybg wmenu wireplumber    # Arch
+```
+
+On Linux, choose Sway at the login screen.
+
 ## Updating and troubleshooting
 
 On an initialized machine, fetch and apply the latest dotfiles with:
